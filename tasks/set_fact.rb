@@ -1,45 +1,65 @@
 #!/opt/puppetlabs/puppet/bin/ruby
+# frozen_string_literal: true
+
+# Writes <name>.yaml to Facter's external facts directory, the same way the
+# facter::fact defined type does.
+
+require 'fileutils'
 require 'json'
-require 'open3'
-require 'puppet'
+require 'yaml'
 
-def set_fact(name, value)
-  # Gem.win_platform? replaces Facter.value(:os) — the Facter Ruby API is not
-  # available in Puppet 8.x where facter is a standalone binary, not a gem.
-  facts_dir = if Gem.win_platform?
-                'C:\\ProgramData\\PuppetLabs\\facter\\facts.d\\'
-              else
-                '/etc/puppetlabs/facter/facts.d/'
-              end
+NAME_PATTERN = %r{\A[a-z][a-z0-9_]*\z}.freeze
+ERROR_KIND = 'lcrownover-facter'
 
-  # Set some vars in a readable location
-  file_name     = "#{name}.yaml"
-  file_content  = "#{name}: '#{value}'\n"
-  file_path     = "#{facts_dir}#{file_name}"
+# A task failure that is reported to Bolt as an _error object.
+class TaskError < StandardError
+  attr_reader :kind
 
-  # Create a file in facts_dir with the correct name and data
-  File.open(file_path, 'w') { |f| f.write(file_content) }
-  raise Puppet::Error, "Failed to write to path: #{file_path}" unless File.exist?(file_path)
-
-  # Test the fact to see if it's working
-  _, stderr, status = Open3.capture3(['facter', name])
-  raise Puppet::Error, stderr.to_s if status.exitstatus != 0
-
-  # format a result and return it
-  { status: 'success', message: "#{name} => #{value}" }
+  def initialize(msg, kind)
+    super(msg)
+    @kind = "#{ERROR_KIND}/#{kind}"
+  end
 end
 
-# Find the desired setting from the JSON coming in over STDIN
-params = JSON.parse(STDIN.read)
-name   = params['name']
-value  = params['value']
+def default_facts_dir
+  if Gem.win_platform?
+    'C:/ProgramData/PuppetLabs/facter/facts.d'
+  else
+    '/etc/puppetlabs/facter/facts.d'
+  end
+end
 
-# Run the command with the desired setting, and return the result
+def write_fact(params)
+  name = params['name'].to_s
+  raise TaskError.new("invalid fact name '#{name}': it must start with a lowercase letter and contain only lowercase letters, digits and underscores", 'invalid-name') unless NAME_PATTERN.match?(name)
+  raise TaskError.new('the value parameter is required', 'missing-value') unless params.key?('value')
+
+  value = params['value']
+  facts_dir = params['facts_dir'] || default_facts_dir
+  path = File.join(facts_dir, "#{name}.yaml")
+  content = YAML.dump({ name => value })
+
+  return { status: 'noop', message: "Would set #{name} in #{path}", path: path } if params['_noop']
+
+  begin
+    FileUtils.mkdir_p(facts_dir)
+    File.write(path, content)
+    written = YAML.safe_load_file(path)
+  rescue SystemCallError, Psych::Exception => e
+    raise TaskError.new("failed to write #{path}: #{e.message}", 'write-failed')
+  end
+  raise TaskError.new("#{path} does not contain the expected fact", 'verify-failed') unless written == { name => value }
+
+  { status: 'success', message: "Set #{name} in #{path}", path: path }
+end
+
 begin
-  result = set_fact(name, value)
-  puts result.to_json
-  exit 0
-rescue Puppet::Error => e
-  puts({ status: 'failure', message: e.message }.to_json)
+  params = JSON.parse($stdin.read)
+  puts write_fact(params).to_json
+rescue TaskError => e
+  puts({ _error: { msg: e.message, kind: e.kind, details: {} } }.to_json)
+  exit 1
+rescue JSON::ParserError => e
+  puts({ _error: { msg: "invalid task input: #{e.message}", kind: "#{ERROR_KIND}/invalid-input", details: {} } }.to_json)
   exit 1
 end

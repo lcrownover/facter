@@ -1,15 +1,25 @@
 {
-    "puppet_task_version": 1,
-    "supports_noop": false,
-    "description": "Set an external fact on a system",
-    "parameters": {
-      "name": {
-        "description": "Name of the fact, as well as name of the yaml file in /etc/puppetlabs/facter/facts.d",
-        "type": "Pattern[/[a-z0-9_]+/]"
-      },
-      "value": {
-        "description": "Value of the fact",
-        "type": "Pattern[/[a-z0-9_]+/]"
-      }
+  "description": "Set an external fact by writing NAME.yaml to Facter's facts.d directory",
+  "input_method": "stdin",
+  "supports_noop": true,
+  "implementations": [
+    {
+      "name": "set_fact.rb",
+      "requirements": ["puppet-agent"]
+    }
+  ],
+  "parameters": {
+    "name": {
+      "description": "Name of the fact, which is also the file name (NAME.yaml). Must start with a lowercase letter and contain only lowercase letters, digits and underscores.",
+      "type": "Pattern[/\\A[a-z][a-z0-9_]*\\z/]"
+    },
+    "value": {
+      "description": "Value of the fact: a string, number, boolean, array or hash.",
+      "type": "Variant[String, Numeric, Boolean, Array, Hash]"
+    },
+    "facts_dir": {
+      "description": "External facts directory. Defaults to /etc/puppetlabs/facter/facts.d, or C:/ProgramData/PuppetLabs/facter/facts.d on Windows.",
+      "type": "Optional[String[1]]"
+    }
   }
 }
