@@ -1,61 +1,62 @@
-# custom class is used to allow access to custom defined types, as well as providing hiera interfaces to those types
+# @summary Manages external facts in Facter's `facts.d` directory
 #
-# ===================================================== #
-# > facts hash used to set custom facts via hiera:
-# custom::fact_hash:
-#     pp_cluster: 'test_cluster'
+# Creates the external facts directory so that facts can be managed with the
+# `facter::fact` defined type, or from Hiera with the `fact_hash` parameter.
 #
-# > or to ensure absent:
-# custom::fact_hash:
-#     pp_cluster:
-#         ensure: 'absent'
+# @example Basic usage
+#   include facter
 #
-# > or the magic way to ensure absent:
-# custom::fact_hash:
-#     pp_cluster: 'absent'
+# @example Manage facts from Hiera
+#   facter::fact_hash:
+#     datacenter: 'us_west'
+#     cluster:
+#       value: 'web'
+#       file_name: 'cluster_info'
+#     old_fact: 'absent'
 #
-# ===================================================== #
-#
+# @param facts_dir
+#   Absolute path of the external facts directory. The directory and its
+#   parent are created if they don't exist. On Windows the default is
+#   `C:/ProgramData/PuppetLabs/facter/facts.d`, set in the module's Hiera data.
+# @param fact_hash
+#   Facts to manage, keyed by fact name. Each value is one of:
+#   * the fact's value (a string, number, boolean, array or hash),
+#   * the string `'absent'`, to remove the fact (see `disable_reserved_absent`), or
+#   * a hash of `facter::fact` parameters (`ensure`, `value`, `file_name`).
+#   Because a hash value is read as parameters, set a structured (hash) fact
+#   with the `value` key.
+# @param disable_reserved_absent
+#   When `true`, the string `'absent'` in `fact_hash` is written as the fact's
+#   value instead of removing the fact. Facts can still be removed with
+#   `ensure: 'absent'`.
 class facter (
-  $facts_dir              = $facter::params::facts_dir,
-  $fact_hash               = {},
-  $disable_reserved_absent = false,
-) inherits facter::params {
-  include stdlib
+  Stdlib::Absolutepath  $facts_dir               = '/etc/puppetlabs/facter/facts.d',
+  Hash[String[1], Data] $fact_hash               = {},
+  Boolean               $disable_reserved_absent = false,
+) {
+  # Normalize so file paths built from this have exactly one separator.
+  $dir = $facts_dir.regsubst(/[\\\/]+\z/, '')
+  $parent_dir = $dir.regsubst(/[\\\/][^\\\/]+\z/, '')
 
-  # Create the folder if it doesn't exist
-  exec { "mkdir -p ${facts_dir}":
-    path    => $facts['path'],
-    creates => $facts_dir,
+  file { [$parent_dir, $dir]:
+    ensure => directory,
   }
 
-  # Setting facter facts via hiera:
-  $fact_hash.each |$fact_name,$fact_value| {
+  $fact_hash.each |String[1] $fact_name, Data $fact_value| {
     if $fact_value =~ Hash {
-      # If fact_value is a hash, set ensure and value to those hash values with defaults
-      $ensure = getvar('fact_value.ensure', 'present')
-      $value  = getvar('fact_value.value',  '')
-    }
-
-    else {
-      # If you turn off the reserved word, it's always present unless
-      # explicitly set to absent via the $fact_value being a hash including
-      # the key name "ensure"
-      if $disable_reserved_absent {
-        $ensure = 'present'
+      facter::fact { $fact_name:
+        * => $fact_value,
       }
-      else {
-        # Using the default behavior: cleaner way to remove facts
-        # myfact: 'absent'
-        if $fact_value == 'absent' { $ensure = 'absent' } else { $ensure = 'present'}
+    } else {
+      $ensure = ($fact_value == 'absent' and !$disable_reserved_absent) ? {
+        true    => 'absent',
+        default => 'present',
       }
 
-      $value = $fact_value
-    }
-
-    facter::fact { $fact_name:
-      ensure => $ensure,
-      value  => $value,
+      facter::fact { $fact_name:
+        ensure => $ensure,
+        value  => $fact_value,
+      }
     }
   }
 }
