@@ -1,7 +1,7 @@
 # @summary Manages one external fact file in Facter's `facts.d` directory
 #
 # Writes `<file_name>.yaml` to the directory managed by the `facter` class,
-# containing the fact as YAML. The `facter` class must be included first.
+# containing the fact. The `facter` class must be included first.
 #
 # The resource title is the fact name. It must start with a lowercase letter
 # and contain only lowercase letters, digits and underscores.
@@ -25,8 +25,13 @@
 # @param ensure
 #   Whether the fact file should exist.
 # @param value
-#   The fact's value: a string, number, boolean, array or hash. Values are
-#   written as YAML, so they are quoted and escaped as needed.
+#   The fact's value: a string, number, boolean, array or hash.
+#
+#   Strings, integers, booleans and `undef` are written exactly as in 1.x, as
+#   `<name>: <value>` with no quoting. Facter parses the file as YAML, so a
+#   string like `'123'`, `'no'` or `''` becomes an integer, a boolean or no
+#   value. Write the type you want Facter to see, for example `false` rather
+#   than `'no'`. Floats, arrays and hashes are written as YAML.
 # @param file_name
 #   Name of the fact file, without the `.yaml` extension. Same naming rules
 #   as the fact name. Defaults to the fact name.
@@ -47,9 +52,16 @@ define facter::fact (
   $path = "${facter::dir}/${fact_file}.yaml"
 
   if $ensure == 'present' {
+    # Values of the types 1.x accepted are written the way 1.x wrote them, so
+    # existing facts keep the types Facter has always read for them.
+    $content = $value ? {
+      Variant[String, Boolean, Integer, Undef] => "${title}: ${value}\n",
+      default                                  => stdlib::to_yaml({ $title => $value }),
+    }
+
     file { $path:
       ensure  => file,
-      content => stdlib::to_yaml({ $title => $value }),
+      content => $content,
       require => File[$facter::dir],
     }
   } else {

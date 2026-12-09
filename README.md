@@ -7,7 +7,6 @@ Each fact is written as a YAML file in Facter's `facts.d` directory. The file
 is named after the fact and contains the fact's value:
 
 ```yaml
----
 datacenter: us_west
 ```
 
@@ -62,6 +61,13 @@ facter::fact { 'app':
   value => { 'tier' => 'web', 'ports' => [80, 443] },
 }
 ```
+
+Strings, integers and booleans are written unquoted, as in 1.x, and Facter
+reads the file as YAML. A string that looks like another type is read as that
+type: `'123'` becomes the integer `123`, `'no'` and `'off'` become `false`,
+`'yes'` and `'on'` become `true`, and `''` or `'null'` leave the fact unset.
+Strings containing `: `, ` #` or a newline produce a file Facter can't read.
+Floats, arrays and hashes are written as properly quoted YAML.
 
 Write the fact to a file with a different name (`my_datacenter.yaml`):
 
@@ -177,8 +183,8 @@ Version 2.0.0 has breaking changes:
 * OpenVox or Puppet 8 or later is required, along with stdlib 9 or later.
 * Fact names are now validated properly. Names with uppercase letters, hyphens
   or other characters, which 1.x accepted by mistake, now fail to compile.
-* Fact files are written as real YAML. Existing files are rewritten once, with
-  the same data, on the first run after upgrading.
+* Strings, integers and booleans are still written exactly as 1.x wrote them,
+  so existing fact files don't change and Facter reads the same types.
 * `facter::facts_dir` no longer needs a trailing slash. Values with one still work.
 * `facter::params` is removed. Set `facter::facts_dir` instead of relying on it.
 * An unknown key in a `fact_hash` entry (for example a typo of `value`) now

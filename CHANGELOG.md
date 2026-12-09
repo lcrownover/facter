@@ -12,8 +12,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Fact names and `file_name` are validated properly. 1.x matched the regex
   anywhere in the name, so names with uppercase letters, hyphens or other
   characters were accepted; they now fail to compile.
-- Fact files are written as real YAML. Existing fact files are rewritten once,
-  with the same data, on the first run after upgrading.
 - `facter::params` is removed. The Windows default for `facts_dir` now comes from
   the module's Hiera data.
 - An unknown key in a `fact_hash` entry now fails instead of being ignored.
@@ -23,8 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Structured facts: values can be arrays, hashes and floats as well as strings,
-  numbers and booleans. (The specs for this were added in 2022, but the code
-  change never landed.)
+  integers and booleans. These new types are written as YAML. Strings, integers
+  and booleans are still written unquoted, exactly as in 1.x, so existing fact
+  files are unchanged and Facter reads the same types as before.
 - `file_name` can be set from Hiera in `fact_hash`.
 - The tasks support `--noop`, accept structured values, and take an optional
   `facts_dir` parameter.
@@ -35,8 +34,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Values that aren't plain words (for example `foo: bar`, `yes`, or text with
-  `#` or newlines) are quoted, so Facter reads them correctly.
 - Fact files explicitly depend on the facts directory instead of relying on
   manifest order.
 - The facts directory is created with `file` resources instead of a `mkdir -p`

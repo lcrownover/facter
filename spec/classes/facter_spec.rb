@@ -44,7 +44,7 @@ describe 'facter' do
         it { is_expected.to contain_facter__fact('gone').with_ensure('absent') }
         it { is_expected.to contain_facter__fact('structured').with_value({ 'tier' => 'web' }) }
         it { is_expected.to contain_facter__fact('count').with_value(3) }
-        it { is_expected.to contain_file("#{facts_dir}/cluster_info.yaml").with_content("---\ncluster: web\n") }
+        it { is_expected.to contain_file("#{facts_dir}/cluster_info.yaml").with_content("cluster: web\n") }
         it { is_expected.to contain_file("#{facts_dir}/removed.yaml").with_ensure('absent') }
       end
 
@@ -60,7 +60,7 @@ describe 'facter' do
         end
 
         it { is_expected.to contain_facter__fact('literal').with(ensure: 'present', value: 'absent') }
-        it { is_expected.to contain_file("#{facts_dir}/literal.yaml").with_content("---\nliteral: absent\n") }
+        it { is_expected.to contain_file("#{facts_dir}/literal.yaml").with_content("literal: absent\n") }
         it { is_expected.to contain_facter__fact('gone').with_ensure('absent') }
       end
 
@@ -82,7 +82,7 @@ describe 'facter' do
     let(:params) { { fact_hash: { 'datacenter' => 'us_west' } } }
 
     it { is_expected.to compile.with_all_deps }
-    it { is_expected.to contain_file('/etc/puppetlabs/facter/facts.d/datacenter.yaml').with_content("---\ndatacenter: us_west\n") }
+    it { is_expected.to contain_file('/etc/puppetlabs/facter/facts.d/datacenter.yaml').with_content("datacenter: us_west\n") }
   end
 
   context 'with a custom facts_dir that has a trailing slash' do

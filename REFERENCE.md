@@ -90,7 +90,7 @@ Default value: `false`
 ### <a name="facter--fact"></a>`facter::fact`
 
 Writes `<file_name>.yaml` to the directory managed by the `facter` class,
-containing the fact as YAML. The `facter` class must be included first.
+containing the fact. The `facter` class must be included first.
 
 The resource title is the fact name. It must start with a lowercase letter
 and contain only lowercase letters, digits and underscores.
@@ -142,8 +142,13 @@ Default value: `'present'`
 
 Data type: `Optional[Data]`
 
-The fact's value: a string, number, boolean, array or hash. Values are
-written as YAML, so they are quoted and escaped as needed.
+The fact's value: a string, number, boolean, array or hash.
+
+Strings, integers, booleans and `undef` are written exactly as in 1.x, as
+`<name>: <value>` with no quoting. Facter parses the file as YAML, so a
+string like `'123'`, `'no'` or `''` becomes an integer, a boolean or no
+value. Write the type you want Facter to see, for example `false` rather
+than `'no'`. Floats, arrays and hashes are written as YAML.
 
 Default value: `undef`
 
