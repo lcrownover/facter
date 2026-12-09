@@ -17,7 +17,6 @@ describe 'facter::fact' do
           '/etc/puppetlabs/facter/facts.d'
         end
       end
-      let(:fact_path) { "#{facts_dir}/facter_spec_test.yaml" }
 
       {
         'simple string' => ['abc', "---\nfacter_spec_test: abc\n"],
@@ -37,7 +36,7 @@ describe 'facter::fact' do
           it { is_expected.to compile.with_all_deps }
 
           it do
-            is_expected.to contain_file(fact_path)
+            is_expected.to contain_file("#{facts_dir}/facter_spec_test.yaml")
               .with_ensure('file')
               .with_content(content)
               .that_requires("File[#{facts_dir}]")
@@ -46,20 +45,20 @@ describe 'facter::fact' do
       end
 
       context 'without a value' do
-        it { is_expected.to contain_file(fact_path).with_content("---\nfacter_spec_test:\n") }
+        it { is_expected.to contain_file("#{facts_dir}/facter_spec_test.yaml").with_content("---\nfacter_spec_test:\n") }
       end
 
       context 'with file_name' do
         let(:params) { { value: 'us_west', file_name: 'my_datacenter' } }
 
         it { is_expected.to contain_file("#{facts_dir}/my_datacenter.yaml").with_content("---\nfacter_spec_test: us_west\n") }
-        it { is_expected.not_to contain_file(fact_path) }
+        it { is_expected.not_to contain_file("#{facts_dir}/facter_spec_test.yaml") }
       end
 
       context 'with ensure => absent' do
         let(:params) { { ensure: 'absent' } }
 
-        it { is_expected.to contain_file(fact_path).with_ensure('absent') }
+        it { is_expected.to contain_file("#{facts_dir}/facter_spec_test.yaml").with_ensure('absent') }
       end
     end
   end
