@@ -1,5 +1,5 @@
 {
-  "description": "Remove an external fact by deleting <name>.yaml from Facter's facts.d directory. Fails if the file doesn't exist.",
+  "description": "Remove an external fact by deleting NAME.yaml from Facter's facts.d directory. Fails if the file doesn't exist.",
   "input_method": "stdin",
   "supports_noop": true,
   "implementations": [

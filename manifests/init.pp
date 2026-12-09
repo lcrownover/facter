@@ -6,13 +6,14 @@
 # @example Basic usage
 #   include facter
 #
-# @example Manage facts from Hiera
-#   facter::fact_hash:
-#     datacenter: 'us_west'
-#     cluster:
-#       value: 'web'
-#       file_name: 'cluster_info'
-#     old_fact: 'absent'
+# @example Manage facts with fact_hash
+#   class { 'facter':
+#     fact_hash => {
+#       'datacenter' => 'us_west',
+#       'cluster'    => { 'value' => 'web', 'file_name' => 'cluster_info' },
+#       'old_fact'   => 'absent',
+#     },
+#   }
 #
 # @param facts_dir
 #   Absolute path of the external facts directory. The directory and its
