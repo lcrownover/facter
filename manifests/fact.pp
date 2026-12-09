@@ -1,64 +1,72 @@
-# @summary
-#   Allows users to add an external fact file in yaml format
+# @summary Manages one external fact file in Facter's `facts.d` directory
 #
-# @example
-#   facter::fact { 'pp_cluster':
-#     value => 'web'
+# Writes `<file_name>.yaml` to the directory managed by the `facter` class,
+# containing the fact. The `facter` class must be included first.
+#
+# The resource title is the fact name. It must start with a lowercase letter
+# and contain only lowercase letters, digits and underscores.
+#
+# @example Set a fact
+#   facter::fact { 'datacenter':
+#     value => 'us_west',
+#   }
+#
+# @example Remove a fact
+#   facter::fact { 'datacenter':
+#     ensure => absent,
+#   }
+#
+# @example Set a structured fact in a custom file
+#   facter::fact { 'app':
+#     file_name => 'app_facts',
+#     value     => { 'tier' => 'web', 'ports' => [80, 443] },
 #   }
 #
 # @param ensure
-#   valid options are 'present' or 'absent'. Defaults to 'present'
-#
+#   Whether the fact file should exist.
 # @param value
-#   value of the fact to be set
+#   The fact's value: a string, number, boolean, array or hash.
 #
+#   Strings, integers, booleans and `undef` are written exactly as in 1.x, as
+#   `<name>: <value>` with no quoting. Facter parses the file as YAML, so a
+#   string like `'123'`, `'no'` or `''` becomes an integer, a boolean or no
+#   value. Write the type you want Facter to see, for example `false` rather
+#   than `'no'`. Floats, arrays and hashes are written as YAML.
+# @param file_name
+#   Name of the fact file, without the `.yaml` extension. Same naming rules
+#   as the fact name. Defaults to the fact name.
 define facter::fact (
-  Enum['present','absent']                 $ensure    = 'present',
-  Optional[String]                         $file_name = undef,
-  Variant[String, Boolean, Integer, Undef] $value     = undef,
+  Enum['present', 'absent']                $ensure    = 'present',
+  Optional[Data]                           $value     = undef,
+  Optional[Pattern[/\A[a-z][a-z0-9_]*\z/]] $file_name = undef,
 ) {
-
-  # Make sure the class has been defined to access its data
-  if ! defined(Class['facter']) {
-    fail('Class "facter" must be included before using its defined types')
+  if !defined(Class['facter']) {
+    fail('Class "facter" must be included before using facter::fact')
   }
 
-  $facts_dir = $::facter::facts_dir
-
-  # Parameter validation on fact name regardless of present or absent
-  if $title !~ /[a-z0-9_]+/ {
-    fail("${title} must begin with a lowercase letter and can only include letters, digits, and underscores")
+  if $title !~ /\A[a-z][a-z0-9_]*\z/ {
+    fail("facter::fact: invalid fact name '${title}': it must start with a lowercase letter and contain only lowercase letters, digits and underscores")
   }
 
-  # Parameter validation for filename if specified
-  if $file_name {
-    $fact_file_name = $file_name
-    if $fact_file_name !~ /[a-z0-9_]+/ {
-      fail("${fact_file_name} must begin with a lowercase letter and can only include letters, digits, and underscores")
+  $fact_file = $file_name.lest || { $title }
+  $path = "${facter::dir}/${fact_file}.yaml"
+
+  if $ensure == 'present' {
+    # Values of the types 1.x accepted are written the way 1.x wrote them, so
+    # existing facts keep the types Facter has always read for them.
+    $content = $value ? {
+      Variant[String, Boolean, Integer, Undef] => "${title}: ${value}\n",
+      default                                  => stdlib::to_yaml({ $title => $value }),
+    }
+
+    file { $path:
+      ensure  => file,
+      content => $content,
+      require => File[$facter::dir],
+    }
+  } else {
+    file { $path:
+      ensure => absent,
     }
   }
-  else { $fact_file_name = $title }
-
-  case $ensure {
-    'present': {
-      # Parameter validation on fact value only if it's present
-      if $value.is_a(String) {
-        if $value !~ /[a-z0-9_]*/ {
-          fail("${title}: '${value}' must begin with a lowercase letter and can only include letters, digits, and underscores")
-        }
-      }
-      # Put the fact in place
-      file { "${facts_dir}${fact_file_name}.yaml":
-        ensure  => $ensure,
-        content => "${title}: ${value}\n",
-      }
-    }#present
-
-    'absent': {
-      file { "${facts_dir}${fact_file_name}.yaml": ensure => absent }
-    }#absent
-
-    default: {}
-  }#case
-
 }
