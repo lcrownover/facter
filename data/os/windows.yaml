@@ -1,0 +1,2 @@
+---
+facter::facts_dir: 'C:/ProgramData/PuppetLabs/facter/facts.d'

@@ -1,11 +1,21 @@
 {
-    "puppet_task_version": 1,
-    "supports_noop": false,
-    "description": "Set an external fact on a system",
-    "parameters": {
-      "name": {
-        "description": "Name of the fact to be removed",
-        "type": "Pattern[/[a-z0-9_]+/]"
-      }
+  "description": "Remove an external fact by deleting NAME.yaml from Facter's facts.d directory. Fails if the file doesn't exist.",
+  "input_method": "stdin",
+  "supports_noop": true,
+  "implementations": [
+    {
+      "name": "remove_fact.rb",
+      "requirements": ["puppet-agent"]
+    }
+  ],
+  "parameters": {
+    "name": {
+      "description": "Name of the fact to remove.",
+      "type": "Pattern[/\\A[a-z][a-z0-9_]*\\z/]"
+    },
+    "facts_dir": {
+      "description": "External facts directory. Defaults to /etc/puppetlabs/facter/facts.d, or C:/ProgramData/PuppetLabs/facter/facts.d on Windows.",
+      "type": "Optional[String[1]]"
+    }
   }
 }
